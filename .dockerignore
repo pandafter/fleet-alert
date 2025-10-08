@@ -1,0 +1,7 @@
+.git
+**/bin
+**/vendor
+**/.env
+**/*.local.*
+**/.DS_Store
+**/node_modules

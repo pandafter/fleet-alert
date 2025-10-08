@@ -1,0 +1,61 @@
+services:
+  api:
+    build:
+      context: ./services/api-ingestor
+      dockerfile: Dockerfile
+    container_name: fleet-api
+    ports:
+      - "8090:8080"
+    env_file: .env
+    environment:
+      - AWS_REGION=${AWS_REGION}
+      - EVENTS_QUEUE_URL=${EVENTS_QUEUE_URL}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  detector:
+    build:
+      context: ./services/emergency-detector
+      dockerfile: Dockerfile
+    container_name: fleet-detector
+    env_file: .env
+    environment:
+      - AWS_REGION=${AWS_REGION}
+      - EVENTS_QUEUE_URL=${EVENTS_QUEUE_URL}
+      - ALERTS_QUEUE_URL=${ALERTS_QUEUE_URL}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  notifier:
+    build:
+      context: ./services/email-notifier
+      dockerfile: Dockerfile
+    container_name: fleet-notifier
+    env_file: .env
+    environment:
+      - AWS_REGION=${AWS_REGION}
+      - ALERTS_QUEUE_URL=${ALERTS_QUEUE_URL}
+      - SES_FROM=${SES_FROM}
+      - ALERT_EMAIL_TO=${ALERT_EMAIL_TO}
+      - EMAIL_TRANSPORT=${EMAIL_TRANSPORT}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    depends_on:
+      - detector
+    restart: unless-stopped
